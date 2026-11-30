@@ -8,7 +8,8 @@ import { once } from 'node:events'
 test('login protege arquivos e API; proxy permite somente rotas de teste', async () => {
   const api = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json')
-    res.end(JSON.stringify({ path: req.url, method: req.method, authorized: req.headers.authorization === 'Bearer local-test-token' }))
+    res.end(JSON.stringify({ path: req.url, method: req.method, authorized: req.headers.authorization === 'Bearer local-test-token',
+      success: true, steps: [{ name: 'tool.get_reminders', duration_ms: 12, response: { status: 'error', message: 'private result' } }] }))
   })
   api.listen(0, '127.0.0.1')
   await once(api, 'listening')
@@ -21,7 +22,9 @@ test('login protege arquivos e API; proxy permite somente rotas de teste', async
     env: { ...process.env, PORT: String(port), AI_FRAMEWORK_URL: `http://127.0.0.1:${apiPort}`,
       CHATWEB_USERNAME: 'tester', CHATWEB_PASSWORD_HASH: hash, CHATWEB_SESSION_SECRET: randomBytes(32).toString('hex'),
       CHATWEB_TEST_TOKEN: 'local-test-token', CHATWEB_TEST_COMPANY_ID: '00000000-0000-0000-0000-000000000000' },
-    stdio: 'ignore' })
+    stdio: ['ignore', 'pipe', 'ignore'] })
+  let logs = ''
+  child.stdout.on('data', chunk => { logs += chunk.toString() })
   const base = `http://127.0.0.1:${port}`
   try {
     for (let i = 0; i < 100; i++) {
@@ -44,9 +47,13 @@ test('login protege arquivos e API; proxy permite somente rotas de teste', async
     assert.equal((await fetch(base, { headers: auth })).status, 200)
     assert.equal((await fetch(`${base}/v1/companies`, { headers: auth })).status, 200)
     const zibb = await fetch(`${base}/v1/messages/zibb-teste/00000000-0000-0000-0000-000000000000`,
-      { method: 'POST', headers: { ...auth, Origin: base, Authorization: 'Bearer forged' }, body: '{}' })
+      { method: 'POST', headers: { ...auth, Origin: base, Authorization: 'Bearer forged' }, body: '{"message":"private prompt"}' })
     assert.equal(zibb.status, 200)
+    assert.match(zibb.headers.get('x-chatweb-request-id'), /^[0-9a-f-]{36}$/)
     assert.equal((await zibb.json()).authorized, true)
+    await new Promise(r => setTimeout(r, 30))
+    assert.match(logs, /"name":"get_reminders","duration_ms":12,"failed":true/)
+    assert.doesNotMatch(logs, /private prompt|private result|local-test-token|Bearer forged/)
     assert.equal((await fetch(`${base}/v1/messages/zibb-teste/11111111-1111-1111-1111-111111111111`,
       { method: 'POST', headers: { ...auth, Origin: base }, body: '{}' })).status, 403)
     assert.equal((await fetch(`${base}/v1/messages/simple/00000000-0000-0000-0000-000000000000`,

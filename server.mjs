@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { createHmac, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
@@ -87,6 +87,52 @@ function apiPath(path, method) {
 }
 
 async function proxy(req, res, url) {
+  const started = Date.now()
+  const requestId = randomUUID()
+  const route = url.pathname.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')
+  let upstreamStatus = null
+  let upstreamHeaderMs = null
+  let responseBody = null
+  let diagnosticSize = 0
+  let diagnosticTruncated = false
+  let proxyError = null
+  let logged = false
+  res.setHeader('X-ChatWeb-Request-ID', requestId)
+  const logRequest = () => {
+    if (logged) return
+    logged = true
+    let outcome = {}
+    if (responseBody && !diagnosticTruncated) {
+      try {
+        const data = JSON.parse(Buffer.concat(responseBody).toString('utf8'))
+        const steps = Array.isArray(data.steps) ? data.steps : []
+        outcome = {
+          backend_success: data.success !== false,
+          backend_error: Boolean(data.error),
+          tools: steps.filter(step => typeof step?.name === 'string' && step.name.startsWith('tool.'))
+            .map(step => ({ name: step.name.slice(5), duration_ms: step.duration_ms ?? null,
+              failed: Boolean(step.error || step.response?.success === false || step.response?.status === 'error') })),
+          slow_steps: steps.filter(step => typeof step?.name === 'string' && Number.isFinite(step.duration_ms))
+            .sort((a, b) => b.duration_ms - a.duration_ms).slice(0, 8)
+            .map(step => ({ name: step.name, duration_ms: step.duration_ms })),
+          model_ms: steps.filter(step => step?.name === 'openai_responses.send_message')
+            .map(step => step.duration_ms ?? null),
+        }
+      } catch { outcome = { response_json_invalid: true } }
+    }
+    console.log(JSON.stringify({ event: 'chatweb_api', at: new Date(started).toISOString(), request_id: requestId,
+      method: req.method, route, status: res.statusCode, upstream_status: upstreamStatus,
+      duration_ms: Date.now() - started, upstream_header_ms: upstreamHeaderMs,
+      diagnostic_truncated: diagnosticTruncated,
+      ...(proxyError ? { proxy_error: proxyError } : {}), ...outcome }))
+  }
+  res.once('finish', logRequest)
+  res.once('close', () => {
+    if (!res.writableFinished) {
+      proxyError ||= 'ClientDisconnected'
+      logRequest()
+    }
+  })
   if (!apiPath(url.pathname, req.method)) return send(res, 404, 'Rota não disponível')
   const zibbTest = url.pathname.match(/^\/v1\/messages\/zibb-teste\/([0-9a-f-]{36})$/i)
   if (zibbTest && zibbTest[1].toLowerCase() !== testCompany.toLowerCase()) return send(res, 403, 'Empresa não habilitada')
@@ -106,13 +152,29 @@ async function proxy(req, res, url) {
     const upstream = await fetch(target, { method: req.method, body, redirect: 'manual',
       headers: { 'Content-Type': req.method === 'POST' ? 'application/json' : 'text/plain',
         ...(zibbTest ? { Authorization: `Bearer ${testToken}` } : {}),
+        'X-ChatWeb-Request-ID': requestId,
         Accept: url.pathname === '/v1/stream' ? 'text/event-stream' : 'application/json' },
       signal: AbortSignal.timeout(url.pathname === '/v1/stream' ? 300000 : 90000) })
+    upstreamStatus = upstream.status
+    upstreamHeaderMs = Date.now() - started
     res.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type') || 'application/json',
       'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
-    if (upstream.body) Readable.fromWeb(upstream.body).pipe(res)
+    if (upstream.body) {
+      const stream = Readable.fromWeb(upstream.body)
+      if (url.pathname !== '/v1/stream') {
+        responseBody = []
+        stream.on('data', chunk => {
+          diagnosticSize += chunk.length
+          if (diagnosticSize <= 2 * 1024 * 1024) responseBody.push(chunk)
+          else { diagnosticTruncated = true; responseBody = null }
+        })
+      }
+      stream.on('error', error => { proxyError = error?.name || 'StreamError'; res.end() })
+      stream.pipe(res)
+    }
     else res.end()
-  } catch {
+  } catch (error) {
+    proxyError = error?.name || 'Error'
     if (!res.headersSent) send(res, 502, 'Falha na comunicação com a API')
     else res.end()
   }

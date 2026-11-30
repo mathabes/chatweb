@@ -467,7 +467,7 @@ export default function Chat({ settings, onReset }: Props) {
     setLoading(true)
     try {
       const res = await sendMessage(settings, text)
-      const { answerItems, answerText, raw, status, ok, request, rawText, timingMs } = res
+      const { answerItems, answerText, raw, status, ok, request, rawText, timingMs, requestId } = res
 
       const receivedAt = Date.now()
       const measuredTimingMs = Number.isFinite(timingMs) && timingMs > 0 ? timingMs : receivedAt - sentAt
@@ -489,7 +489,7 @@ export default function Chat({ settings, onReset }: Props) {
               i === items.length - 1
                 ? {
                     request: { url: request.url, method: 'POST', payload: request.payload },
-                    response: { status, ok, json: raw, rawText },
+                    response: { status, ok, json: raw, rawText, requestId },
                     timingMs: measuredTimingMs,
                   }
                 : undefined,
@@ -504,7 +504,7 @@ export default function Chat({ settings, onReset }: Props) {
           createdAt: receivedAt,
           trace: {
             request: { url: request.url, method: 'POST', payload: request.payload },
-            response: { status, ok, json: raw, rawText },
+            response: { status, ok, json: raw, rawText, requestId },
             timingMs: measuredTimingMs,
           },
         })
@@ -617,7 +617,7 @@ export default function Chat({ settings, onReset }: Props) {
       const assistantMsg: ChatMessage = {
         id: uuid(),
         role: 'assistant',
-        text: `Erro ao chamar o backend: ${msg}`,
+        text: `Erro ao chamar o backend: ${msg}${anyErr?.requestId ? ` (requisição ${anyErr.requestId})` : ''}`,
         createdAt: receivedAt,
         trace: {
           request: {
@@ -630,6 +630,7 @@ export default function Chat({ settings, onReset }: Props) {
             ok: false,
             json: raw ?? null,
             rawText,
+            requestId: anyErr?.requestId ?? null,
           },
           timingMs: measuredTimingMs,
         },

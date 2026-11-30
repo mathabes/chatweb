@@ -10,6 +10,12 @@ Segredos externos exigidos pela stack (nomes, nunca valores): `chatweb_password_
 
 O DNS de `chatweb.zibb.com.br` precisa apontar para o mesmo destino público de `portainer2.zibb.com.br` para o Traefik emitir o certificado. Não publique a porta 3000 diretamente: o contêiner deve ser acessado somente pela rede interna do proxy. Sem DNS e certificado válidos, o login com cookie `Secure` não funciona normalmente no navegador.
 
+### Diagnóstico das conversas hospedadas
+
+No Portainer, abra **Services → chatweb_chatweb → Logs** para consultar uma linha JSON `chatweb_api` por chamada à API. Também é possível consultar pelo terminal com `python scripts/read-portainer-logs.py --request-id <ID>`; a senha é solicitada sem ser gravada. O campo `request_id` corresponde a `requestId` no painel **Detalhes (request/response)** do ChatWeb; em erros HTTP, o ID aparece também na mensagem. Use esse ID, o horário (`at`), `route` e `duration_ms` para localizar a chamada. `tools` mostra o nome, a duração e se cada função falhou; `slow_steps` mostra as etapas mais lentas; `model_ms` mostra a duração total da etapa de IA quando o backend a fornece. `upstream_header_ms` mede o tempo até a resposta do backend, e `upstream_status` distingue erro do backend de erro do proxy. A retenção segue a configuração de logs do Docker no host.
+
+Esses logs não incluem texto das mensagens, telefones, respostas das funções, cookies nem credenciais. O corpo completo e os steps detalhados ficam visíveis somente no painel autenticado do ChatWeb durante a sessão. Para investigar uma falha depois que a página for fechada, consulte também os logs do serviço `ai-framework` no Railway pelo horário da chamada.
+
 Para atualizar a imagem, execute `npm ci` e `VITE_HOSTED=true npm run build` (no PowerShell: `$env:VITE_HOSTED='true'; npm run build`). O `Dockerfile` constrói a aplicação completa; `Dockerfile.runtime` empacota apenas `dist` e `server.mjs` já compilados, como no deploy inicial. Construa uma nova imagem no nó do Swarm antes de atualizar a tag em `compose.yaml`. O Portainer não constrói imagens a partir de `build:` em stacks Swarm. Depois, atualize a stack. Use uma tag nova a cada versão.
 
 Os testes criam customer, thread e possivelmente pedidos reais nas bases de produção. Em `zibb-teste`, uma reserva ou pedido pode afetar a operação da loja; só o disparo de WhatsApp fica desativado.
@@ -36,7 +42,7 @@ Como no modo `simple`, a conversa cria customer, thread e pedido na base DW. Use
 5. Inicie o ChatWeb com `npm install` e `npm run dev`. Escolha **API: DEV (proxy → 127.0.0.1:8008)**, **Tipo de teste: Zibb (pedido real, sem disparo de mensagens)** e **Company: Zona Sul**. Informe telefone e nome de teste; o CPF é solicitado na conversa. A requisição passa pelo proxy Vite para o backend local, que chama Zibb e `dw_admin_api` em produção.
 6. Na conversa, informe um endereço coberto pela Matriz, selecione a loja retornada, consulte e escolha uma janela, adicione produtos e finalize com pagamento offline. Confirme o resultado pelo `external_id` retornado e pelo pedido criado na Zibb. Uma compra de teste ocupa a janela e aparece no painel de pedidos.
 
-O provider `zibb-teste` sempre chama o `ai-framework` local. Quando o número for conectado, a ativação normal do **Chatbot DW** na Zibb enviará outra chave ao `dw_admin_api`; o provider real `zibb` usará essa chave no banco. A chave manual de teste poderá ser removida do `.env` local e revogada na Zibb; o ChatWeb continuará apto a testar reservas e pedidos com a chave oficial, mantendo a autenticação separada do teste.
+No desenvolvimento local, o provider `zibb-teste` chama o `ai-framework` local; na hospedagem, chama o serviço de produção. Quando o número for conectado, a ativação normal do **Chatbot DW** na Zibb enviará outra chave ao `dw_admin_api`; o provider real `zibb` usará essa chave no banco. A chave manual de teste poderá ser removida do `.env` local e revogada na Zibb; o ChatWeb continuará apto a testar reservas e pedidos com a chave oficial, mantendo a autenticação separada do teste.
 
 ### Requisitos
 

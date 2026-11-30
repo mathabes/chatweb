@@ -19,6 +19,7 @@ export type ApiTrace = {
     payload: Record<string, unknown>
   }
   response: {
+    requestId?: string | null
     status: number
     ok: boolean
     /**

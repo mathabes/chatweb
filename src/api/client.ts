@@ -24,6 +24,7 @@ export async function sendMessage(
   request: { url: string; payload: Record<string, unknown> }
   rawText: string | null
   timingMs: number
+  requestId: string | null
 }> {
   const url = buildMessagesUrl(settings)
   const payload: Record<string, unknown> = {
@@ -39,6 +40,7 @@ export async function sendMessage(
     body: JSON.stringify(payload),
   })
   const t1 = performance.now()
+  const requestId = resp.headers.get('x-chatweb-request-id')
 
   let data: AiFrameworkResponse
   let rawText: string | null = null
@@ -58,6 +60,7 @@ export async function sendMessage(
     ;(err as any).rawText = rawText
     ;(err as any).request = { url, payload }
     ;(err as any).timingMs = Math.max(0, t1 - t0)
+    ;(err as any).requestId = requestId
     throw err
   }
 
@@ -73,6 +76,7 @@ export async function sendMessage(
     request: { url, payload },
     rawText,
     timingMs: Math.max(0, t1 - t0),
+    requestId,
   }
 }
 
