@@ -1,0 +1,41 @@
+services:
+  chatweb:
+    image: chatweb:2026-11-30
+    environment:
+      PORT: "3000"
+      AI_FRAMEWORK_URL: https://api.zibb.com.br
+      CHATWEB_USERNAME: matheus
+      CHATWEB_PASSWORD_HASH_FILE: /run/secrets/chatweb_password_hash
+      CHATWEB_SESSION_SECRET_FILE: /run/secrets/chatweb_session_secret
+      CHATWEB_TEST_TOKEN_FILE: /run/secrets/chatweb_test_token
+      CHATWEB_TEST_COMPANY_ID: 94c34a55-9c43-479c-9c55-f0699c687f00
+    secrets:
+      - chatweb_password_hash
+      - chatweb_session_secret
+      - chatweb_test_token
+    networks:
+      - network_public
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      labels:
+        - traefik.enable=true
+        - traefik.docker.network=network_public
+        - traefik.http.routers.chatweb.rule=Host(`chatweb.zibb.com.br`)
+        - traefik.http.routers.chatweb.entrypoints=websecure
+        - traefik.http.routers.chatweb.tls.certresolver=letsencryptresolver
+        - traefik.http.routers.chatweb.service=chatweb
+        - traefik.http.services.chatweb.loadbalancer.server.port=3000
+
+networks:
+  network_public:
+    external: true
+
+secrets:
+  chatweb_password_hash:
+    external: true
+  chatweb_session_secret:
+    external: true
+  chatweb_test_token:
+    external: true

@@ -90,6 +90,7 @@ export default function App() {
       <div className="card">
         <div className="header">
           <h1>ChatWeb (teste do ai-framework)</h1>
+          {import.meta.env.VITE_HOSTED === 'true' && <form method="post" action="/logout"><button className="btn" type="submit">Sair</button></form>}
         </div>
 
         {settings ? (

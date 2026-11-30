@@ -442,7 +442,7 @@ export default function Chat({ settings, onReset }: Props) {
 
   const headerMeta = useMemo(() => {
     const base = (settings.apiBaseUrl || '').trim()
-    const apiEnv = settings.provider === 'zibb-teste' ? 'LOCAL + ZIBB' : base && base.includes('api.zibb.com.br') ? 'PROD' : 'DEV'
+    const apiEnv = import.meta.env.VITE_HOSTED === 'true' ? 'PROD' : settings.provider === 'zibb-teste' ? 'LOCAL + ZIBB' : base && base.includes('api.zibb.com.br') ? 'PROD' : 'DEV'
     return {
       companyId: settings.companyId,
       customerPhone: settings.customerPhone,
@@ -658,7 +658,7 @@ export default function Chat({ settings, onReset }: Props) {
   }, [selected])
 
   function buildApiUrl(path: string): string {
-    const base = (settings.apiBaseUrl || '').trim().replace(/\/+$/, '')
+    const base = import.meta.env.VITE_HOSTED === 'true' ? '' : (settings.apiBaseUrl || '').trim().replace(/\/+$/, '')
     if (!base) return path.startsWith('/') ? path : `/${path}`
     return `${base}${path.startsWith('/') ? path : `/${path}`}`
   }
@@ -964,7 +964,7 @@ export default function Chat({ settings, onReset }: Props) {
 
     // Reconnect only if thread changed
     const curUrl = (() => {
-      const base = (settings.apiBaseUrl || '').trim().replace(/\/+$/, '')
+      const base = import.meta.env.VITE_HOSTED === 'true' ? '' : (settings.apiBaseUrl || '').trim().replace(/\/+$/, '')
       const path = `/v1/stream?session_id=${encodeURIComponent(tid)}`
       return base ? `${base}${path}` : path
     })()

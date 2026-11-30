@@ -1,5 +1,19 @@
 ## ChatWeb (front básico para testar o `ai-framework`)
 
+### Hospedagem no Portainer (Docker Swarm)
+
+O ChatWeb hospedado roda na stack `chatweb` do ambiente `primary`, atrás do Traefik na rede `network_public`. A imagem `chatweb:2026-11-30` foi construída no nó único do Swarm; a stack está em `compose.yaml`. O endereço previsto é `https://chatweb.zibb.com.br`.
+
+O servidor Node exige login antes de servir o app e as rotas `/v1`. Ele encaminha ao `ai-framework` de produção (`https://api.zibb.com.br`) apenas as rotas usadas pelo ChatWeb. O modo `zibb-teste` é limitado à empresa configurada em `CHATWEB_TEST_COMPANY_ID`; seu token é lido de um Docker Secret e enviado ao backend somente pelo servidor. O navegador não recebe esse token, a chave da Zibb nem a URL configurada no servidor. O modo `simple` usa a mesma API de produção, sem token de teste.
+
+Segredos externos exigidos pela stack (nomes, nunca valores): `chatweb_password_hash` (hash scrypt do login), `chatweb_session_secret` (assinatura de sessão) e `chatweb_test_token` (token compartilhado com `CHATWEB_TEST_TOKEN` no Railway). A variável `CHATWEB_TEST_COMPANY_ID` deve corresponder a `ZIBB_CHATWEB_TEST_COMPANY_ID` no Railway. A chave `ZIBB_CHATWEB_TEST_API_KEY` fica exclusivamente no serviço `ai-framework` do Railway. Alterações de variáveis no Railway só passam a valer após redeploy desse serviço.
+
+O DNS de `chatweb.zibb.com.br` precisa apontar para o mesmo destino público de `portainer2.zibb.com.br` para o Traefik emitir o certificado. Não publique a porta 3000 diretamente: o contêiner deve ser acessado somente pela rede interna do proxy. Sem DNS e certificado válidos, o login com cookie `Secure` não funciona normalmente no navegador.
+
+Para atualizar a imagem, execute `npm ci` e `VITE_HOSTED=true npm run build` (no PowerShell: `$env:VITE_HOSTED='true'; npm run build`). O `Dockerfile` constrói a aplicação completa; `Dockerfile.runtime` empacota apenas `dist` e `server.mjs` já compilados, como no deploy inicial. Construa uma nova imagem no nó do Swarm antes de atualizar a tag em `compose.yaml`. O Portainer não constrói imagens a partir de `build:` em stacks Swarm. Depois, atualize a stack. Use uma tag nova a cada versão.
+
+Os testes criam customer, thread e possivelmente pedidos reais nas bases de produção. Em `zibb-teste`, uma reserva ou pedido pode afetar a operação da loja; só o disparo de WhatsApp fica desativado.
+
 Front-end simples (Vite + React + TypeScript) com:
 
 - **Tela de abertura**: informa `companyId`, `customerPhone` e (opcional) `customerName`.

@@ -7,7 +7,7 @@ function normalizeBaseUrl(baseUrl?: string): string {
 }
 
 export function buildMessagesUrl(settings: ChatSettings): string {
-  const base = settings.provider === 'zibb-teste' ? '' : normalizeBaseUrl(settings.apiBaseUrl)
+  const base = import.meta.env.VITE_HOSTED === 'true' || settings.provider === 'zibb-teste' ? '' : normalizeBaseUrl(settings.apiBaseUrl)
   // Quando base === '', usa proxy do Vite (mesma origin): /v1/...
   return `${base}/v1/messages/${settings.provider || 'simple'}/${encodeURIComponent(settings.companyId)}`
 }

@@ -18,6 +18,7 @@ const API_OPTIONS = [
   { id: 'DEV', label: 'DEV', baseUrl: '' },
   { id: 'PROD', label: 'PROD', baseUrl: 'https://api.zibb.com.br' },
 ] as const
+const hosted = import.meta.env.VITE_HOSTED === 'true'
 
 function formatIso(iso: string | null): string {
   if (!iso) return '—'
@@ -36,6 +37,7 @@ function formatIso(iso: string | null): string {
 
 export default function Onboarding({ initial, onStart }: Props) {
   const initialApi = useMemo(() => {
+    if (hosted) return 'PROD'
     const saved = (initial?.apiBaseUrl || '').trim()
     if (initial?.provider === 'zibb-teste') return 'DEV'
     if (!saved) return 'DEV'
@@ -50,6 +52,7 @@ export default function Onboarding({ initial, onStart }: Props) {
   const [provider, setProvider] = useState<'simple' | 'zibb-teste'>(initial?.provider ?? 'simple')
 
   const apiBaseUrl = useMemo(() => {
+    if (hosted) return ''
     const opt = API_OPTIONS.find((o) => o.id === apiEnv)
     return opt?.baseUrl ?? API_OPTIONS[0].baseUrl
   }, [apiEnv])
@@ -179,9 +182,9 @@ export default function Onboarding({ initial, onStart }: Props) {
           <div className="field">
             <label>API</label>
             <select value={apiEnv} onChange={(e) => setApiEnv(e.target.value as 'DEV' | 'PROD')}>
-              {API_OPTIONS.map((o) => (
-                <option key={o.id} value={o.id} disabled={provider === 'zibb-teste' && o.id === 'PROD'}>
-                  {o.label} ({o.baseUrl || 'proxy → http://127.0.0.1:8008'})
+              {(hosted ? [{ id: 'PROD', label: 'PROD', baseUrl: '' }] : API_OPTIONS).map((o) => (
+                <option key={o.id} value={o.id} disabled={!hosted && provider === 'zibb-teste' && o.id === 'PROD'}>
+                  {o.label} ({hosted ? 'proxy seguro' : o.baseUrl || 'proxy → http://127.0.0.1:8008'})
                 </option>
               ))}
             </select>
@@ -214,7 +217,7 @@ export default function Onboarding({ initial, onStart }: Props) {
         <div className="grid two">
           <div className="field">
             <label>Tipo de teste</label>
-            <select value={provider} onChange={(e) => { const next = e.target.value as 'simple' | 'zibb-teste'; setProvider(next); if (next === 'zibb-teste') setApiEnv('DEV') }}>
+            <select value={provider} onChange={(e) => { const next = e.target.value as 'simple' | 'zibb-teste'; setProvider(next); if (next === 'zibb-teste' && !hosted) setApiEnv('DEV') }}>
               <option value="simple">Simple</option>
               <option value="zibb-teste">Zibb (pedido real, sem disparo de mensagens)</option>
             </select>
