@@ -2,7 +2,7 @@
 
 ### Hospedagem no Portainer (Docker Swarm)
 
-O ChatWeb hospedado roda na stack `chatweb` do ambiente `primary`, atrás do Traefik na rede `network_public`. A imagem `chatweb:2026-11-30` foi construída no nó único do Swarm; a stack está em `compose.yaml`. O endereço previsto é `https://chatweb.zibb.com.br`.
+O ChatWeb hospedado roda na stack `chatweb` do ambiente `primary`, atrás do Traefik na rede `network_public`. A imagem atual é `chatweb:2026-11-30-login`, construída no nó único do Swarm; a stack está em `compose.yaml`. O endereço é `https://chatweb.zibb.com.br`.
 
 O servidor Node exige login antes de servir o app e as rotas `/v1`. Ele encaminha ao `ai-framework` de produção (`https://api.zibb.com.br`) apenas as rotas usadas pelo ChatWeb. O modo `zibb-teste` é limitado à empresa configurada em `CHATWEB_TEST_COMPANY_ID`; seu token é lido de um Docker Secret e enviado ao backend somente pelo servidor. O navegador não recebe esse token, a chave da Zibb nem a URL configurada no servidor. O modo `simple` usa a mesma API de produção, sem token de teste.
 

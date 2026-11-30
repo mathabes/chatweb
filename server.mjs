@@ -53,9 +53,21 @@ function send(res, status, body, type = 'text/plain; charset=utf-8', headers = {
   res.end(body)
 }
 
-const loginPage = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Entrar · ChatWeb</title><style>body{font:16px system-ui;background:#10182a;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0}form{background:#1b2840;padding:2rem;border-radius:14px;width:min(360px,85vw);display:grid;gap:1rem}h1{font-size:1.4rem;margin:0}label{display:grid;gap:.4rem}input,button{font:inherit;padding:.7rem;border-radius:8px;border:1px solid #70809b}button{background:#56bba7;cursor:pointer;font-weight:700}</style>
-<form method="post" action="/login"><h1>ChatWeb · acesso de teste</h1><label>Usuário<input name="username" autocomplete="username" required></label><label>Senha<input name="password" type="password" autocomplete="current-password" required></label><button>Entrar</button></form></html>`
+const loginCsp = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+function loginPage(error = '') {
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrar · ChatWeb</title><style>
+:root{color-scheme:light;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,'Apple Color Emoji','Segoe UI Emoji';--bg:#0b1220;--panel:rgba(255,255,255,.06);--text:rgba(255,255,255,.92);--muted:rgba(255,255,255,.7);--border:rgba(255,255,255,.14);--shadow:rgba(0,0,0,.35);--accent:#4f8cff;--danger:#ff4f6d}
+*{box-sizing:border-box}body{min-height:100vh;margin:0;background:radial-gradient(1200px 600px at 20% 0%,rgba(79,140,255,.22),transparent 60%),radial-gradient(900px 500px at 90% 30%,rgba(110,231,183,.14),transparent 60%),var(--bg);color:var(--text)}
+main{min-height:100vh;padding:24px;display:grid;place-items:center}.login-card{width:min(420px,100%);padding:28px;background:linear-gradient(180deg,var(--panel),rgba(255,255,255,.025));border:1px solid var(--border);border-radius:16px;box-shadow:0 24px 60px var(--shadow)}
+h1{font-size:20px;font-weight:700;margin:0 0 24px;letter-spacing:.2px}.field{display:grid;gap:6px;margin-bottom:16px}.field label{font-size:12px;color:var(--muted)}.field input{width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);background:rgba(10,18,32,.55);color:var(--text);font:inherit;outline:none}.field input:focus{border-color:rgba(79,140,255,.75);box-shadow:0 0 0 3px rgba(79,140,255,.15)}
+button{width:100%;margin-top:8px;appearance:none;border:1px solid rgba(79,140,255,.45);background:rgba(79,140,255,.18);color:var(--text);padding:12px;border-radius:10px;font:inherit;font-weight:600;cursor:pointer}button:hover{background:rgba(79,140,255,.28)}button:active{transform:translateY(1px)}.error{margin:0 0 12px;color:var(--danger);font-size:13px}
+</style></head><body><main><form class="login-card" method="post" action="/login"><h1>ChatWeb (teste do ai-framework)</h1>
+${error ? `<p class="error" role="alert">${error}</p>` : ''}
+<div class="field"><label for="username">Usuário</label><input id="username" name="username" autocomplete="username" required autofocus></div>
+<div class="field"><label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+<button type="submit">Entrar</button></form></main></body></html>`
+}
 
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' }
 
@@ -110,12 +122,12 @@ const attempts = new Map()
 createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://localhost')
   if (url.pathname === '/healthz') return send(res, 200, 'ok')
-  if (url.pathname === '/login' && req.method === 'GET') return send(res, 200, loginPage, 'text/html; charset=utf-8')
+  if (url.pathname === '/login' && req.method === 'GET') return send(res, 200, loginPage(), 'text/html; charset=utf-8', { 'Content-Security-Policy': loginCsp })
   if (url.pathname === '/login' && req.method === 'POST') {
     if (!validOrigin(req)) return send(res, 403, 'Origem inválida')
     const ip = req.socket.remoteAddress || 'unknown'
     const entry = attempts.get(ip) || { count: 0, until: 0 }
-    if (Date.now() < entry.until) return send(res, 429, 'Aguarde antes de tentar novamente')
+    if (Date.now() < entry.until) return send(res, 429, loginPage('Aguarde antes de tentar novamente.'), 'text/html; charset=utf-8', { 'Content-Security-Policy': loginCsp })
     let form = ''
     for await (const chunk of req) {
       form += chunk.toString()
@@ -132,7 +144,7 @@ createServer(async (req, res) => {
     entry.count += 1
     entry.until = Date.now() + Math.min(60000, 1000 * 2 ** Math.min(entry.count, 6))
     attempts.set(ip, entry)
-    return send(res, 401, 'Usuário ou senha inválidos')
+    return send(res, 401, loginPage('Usuário ou senha inválidos.'), 'text/html; charset=utf-8', { 'Content-Security-Policy': loginCsp })
   }
   if (!loggedIn(req)) {
     if (url.pathname.startsWith('/v1/')) return send(res, 401, 'Não autorizado')
