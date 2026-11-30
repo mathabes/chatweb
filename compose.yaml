@@ -1,6 +1,6 @@
 services:
   chatweb:
-    image: chatweb:2026-11-30-login
+    image: chatweb:2026-11-30-diagnostics
     environment:
       PORT: "3000"
       AI_FRAMEWORK_URL: https://api.zibb.com.br
