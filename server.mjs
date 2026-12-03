@@ -226,7 +226,7 @@ createServer(async (req, res) => {
   const file = existsSync(path) && statSync(path).isFile() ? path : resolve(dist, 'index.html')
   res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream',
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-    'Content-Security-Policy': "default-src 'self'; connect-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" })
+    'Content-Security-Policy': "default-src 'self'; connect-src 'self' http://127.0.0.1:5173; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" })
   if (req.method === 'HEAD') res.end()
   else createReadStream(file).pipe(res)
 }).listen(port, '0.0.0.0', () => console.log(`ChatWeb listening on ${port}`))

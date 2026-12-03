@@ -2,9 +2,11 @@
 
 ### Hospedagem no Portainer (Docker Swarm)
 
-O ChatWeb hospedado roda na stack `chatweb` do ambiente `primary`, atrás do Traefik na rede `network_public`. A imagem atual é `chatweb:2026-11-30-diagnostics`, construída no nó único do Swarm; a stack está em `compose.yaml`. O endereço é `https://chatweb.zibb.com.br`.
+O ChatWeb hospedado roda na stack `chatweb` do ambiente `primary`, atrás do Traefik na rede `network_public`. A imagem está definida em `compose.yaml` e é construída no nó único do Swarm. O endereço é `https://chatweb.zibb.com.br`.
 
 O servidor Node exige login antes de servir o app e as rotas `/v1`. Ele encaminha ao `ai-framework` de produção (`https://api.zibb.com.br`) apenas as rotas usadas pelo ChatWeb. O modo `zibb-teste` é limitado à empresa configurada em `CHATWEB_TEST_COMPANY_ID`; seu token é lido de um Docker Secret e enviado ao backend somente pelo servidor. O navegador não recebe esse token, a chave da Zibb nem a URL configurada no servidor. O modo `simple` usa a mesma API de produção, sem token de teste.
+
+No site publicado, **PROD** é o modo inicial. Para usar o `ai-framework` da sua máquina, inicie o backend na porta `8008` e rode `npm run dev` no ChatWeb atualizado, na porta `5173`. Depois escolha **DEV** no site publicado e permita o acesso a serviços locais se o Chrome ou Edge solicitar. O navegador usa `http://127.0.0.1:5173/chatweb-dev`; essa rota só atende à origem `https://chatweb.zibb.com.br` e o Vite encaminha as chamadas ao backend local, com a credencial local nas mensagens `zibb-teste`.
 
 Segredos externos exigidos pela stack (nomes, nunca valores): `chatweb_password_hash` (hash scrypt do login), `chatweb_session_secret` (assinatura de sessão) e `chatweb_test_token` (token compartilhado com `CHATWEB_TEST_TOKEN` no Railway). A variável `CHATWEB_TEST_COMPANY_ID` deve corresponder a `ZIBB_CHATWEB_TEST_COMPANY_ID` no Railway. A chave `ZIBB_CHATWEB_TEST_API_KEY` fica exclusivamente no serviço `ai-framework` do Railway. Alterações de variáveis no Railway só passam a valer após redeploy desse serviço.
 
@@ -42,7 +44,7 @@ Como no modo `simple`, a conversa cria customer, thread e pedido na base DW. Use
 5. Inicie o ChatWeb com `npm install` e `npm run dev`. Escolha **API: DEV (proxy → 127.0.0.1:8008)**, **Tipo de teste: Zibb (pedido real, sem disparo de mensagens)** e **Company: Zona Sul**. Informe telefone e nome de teste; o CPF é solicitado na conversa. A requisição passa pelo proxy Vite para o backend local, que chama Zibb e `dw_admin_api` em produção.
 6. Na conversa, informe um endereço coberto pela Matriz, selecione a loja retornada, consulte e escolha uma janela, adicione produtos e finalize com pagamento offline. Confirme o resultado pelo `external_id` retornado e pelo pedido criado na Zibb. Uma compra de teste ocupa a janela e aparece no painel de pedidos.
 
-No desenvolvimento local, o provider `zibb-teste` chama o `ai-framework` local; na hospedagem, chama o serviço de produção. Quando o número for conectado, a ativação normal do **Chatbot DW** na Zibb enviará outra chave ao `dw_admin_api`; o provider real `zibb` usará essa chave no banco. A chave manual de teste poderá ser removida do `.env` local e revogada na Zibb; o ChatWeb continuará apto a testar reservas e pedidos com a chave oficial, mantendo a autenticação separada do teste.
+No ChatWeb local, `zibb-teste` permite selecionar DEV ou PROD no campo **API**. PROD usa o proxy do Vite para `https://api.zibb.com.br` e usa `CHATWEB_TEST_TOKEN` do servidor local por padrão. Se o token do Railway for diferente, configure `CHATWEB_PROD_TEST_TOKEN` em `chatweb/.env.local` com o valor que o Railway usa em `CHATWEB_TEST_TOKEN` e reinicie o Vite. No site publicado, o modo PROD usa o Docker Secret da stack. Quando o número for conectado, a ativação normal do **Chatbot DW** na Zibb enviará outra chave ao `dw_admin_api`; o provider real `zibb` usará essa chave no banco. A chave manual de teste poderá ser removida do `.env` local e revogada na Zibb; o ChatWeb continuará apto a testar reservas e pedidos com a chave oficial, mantendo a autenticação separada do teste.
 
 ### Requisitos
 
@@ -64,7 +66,8 @@ Abra o navegador no endereço impresso pelo Vite (normalmente `http://localhost:
 
 O projeto já vem com proxy no `vite.config.ts`:
 
-- chamadas do front para `/v1/...` são encaminhadas para `http://127.0.0.1:8008`
+- DEV encaminha `/v1/...` para `http://127.0.0.1:8008`.
+- PROD encaminha `/prod-api/v1/...` para `https://api.zibb.com.br/v1/...`.
 
 Se seu backend estiver em outra URL/porta, ajuste o `target` em `vite.config.ts`.
 

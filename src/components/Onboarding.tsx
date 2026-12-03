@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ChatSettings } from '../types'
+import { getApiBaseUrl, HOSTED_DEV_BASE, PROD_PROXY_BASE } from '../api/client'
 
 type Props = {
   initial?: ChatSettings | null
@@ -13,12 +14,14 @@ function normalizeDigits(value: string): string {
 type CompanyOption = { id: string; name: string | null }
 type ThreadSummary = { id: string | null; created_at: string | null; closed_at: string | null; last_interaction: string | null }
 
-const API_OPTIONS = [
-  // DEV usa proxy do Vite (evita CORS). O proxy aponta para http://127.0.0.1:8008
-  { id: 'DEV', label: 'DEV', baseUrl: '' },
-  { id: 'PROD', label: 'PROD', baseUrl: 'https://api.zibb.com.br' },
-] as const
 const hosted = import.meta.env.VITE_HOSTED === 'true'
+const API_OPTIONS = hosted ? [
+  { id: 'DEV', label: 'DEV (ai-framework da sua máquina)', baseUrl: HOSTED_DEV_BASE },
+  { id: 'PROD', label: 'PROD (proxy seguro)', baseUrl: '' },
+] as const : [
+  { id: 'DEV', label: 'DEV (proxy → http://127.0.0.1:8008)', baseUrl: '' },
+  { id: 'PROD', label: 'PROD (proxy → https://api.zibb.com.br)', baseUrl: PROD_PROXY_BASE },
+] as const
 
 function formatIso(iso: string | null): string {
   if (!iso) return '—'
@@ -37,13 +40,9 @@ function formatIso(iso: string | null): string {
 
 export default function Onboarding({ initial, onStart }: Props) {
   const initialApi = useMemo(() => {
-    if (hosted) return 'PROD'
-    const saved = (initial?.apiBaseUrl || '').trim()
-    if (initial?.provider === 'zibb-teste') return 'DEV'
-    if (!saved) return 'DEV'
-    if (saved.includes('api.zibb.com.br')) return 'PROD'
-    return 'DEV'
-  }, [initial?.apiBaseUrl, initial?.provider])
+    const base = getApiBaseUrl(initial?.apiBaseUrl)
+    return API_OPTIONS.find((option) => option.baseUrl === base)?.id ?? (hosted ? 'PROD' : 'DEV')
+  }, [initial?.apiBaseUrl])
 
   const [apiEnv, setApiEnv] = useState<'DEV' | 'PROD'>(initialApi)
   const [companyId, setCompanyId] = useState(initial?.companyId ?? '')
@@ -52,7 +51,6 @@ export default function Onboarding({ initial, onStart }: Props) {
   const [provider, setProvider] = useState<'simple' | 'zibb-teste'>(initial?.provider ?? 'simple')
 
   const apiBaseUrl = useMemo(() => {
-    if (hosted) return ''
     const opt = API_OPTIONS.find((o) => o.id === apiEnv)
     return opt?.baseUrl ?? API_OPTIONS[0].baseUrl
   }, [apiEnv])
@@ -84,7 +82,9 @@ export default function Onboarding({ initial, onStart }: Props) {
         setCompanies(Array.isArray(json) ? json : [])
       } catch (e) {
         if (cancelled) return
-        const msg = e instanceof Error ? e.message : 'Erro ao carregar companies'
+        const msg = apiBaseUrl === HOSTED_DEV_BASE && e instanceof TypeError
+          ? 'Inicie o ChatWeb local na porta 5173 e o ai-framework na 8008. Permita o acesso local no navegador.'
+          : e instanceof Error ? e.message : 'Erro ao carregar companies'
         setCompaniesError(msg)
         setCompanies([])
       } finally {
@@ -97,9 +97,8 @@ export default function Onboarding({ initial, onStart }: Props) {
     }
   }, [apiBaseUrl])
 
-  const canStart = useMemo(() => {
-    return companyId.trim().length > 0 && normalizeDigits(customerPhone).length >= 8
-  }, [companyId, customerPhone])
+  const canStart = !companiesLoading && companies.some((company) => company.id === companyId)
+    && normalizeDigits(customerPhone).length >= 8
 
   function setThreadIdInLocation(threadId: string | null) {
     try {
@@ -181,11 +180,9 @@ export default function Onboarding({ initial, onStart }: Props) {
         <div className="grid two">
           <div className="field">
             <label>API</label>
-            <select value={apiEnv} onChange={(e) => setApiEnv(e.target.value as 'DEV' | 'PROD')}>
-              {(hosted ? [{ id: 'PROD', label: 'PROD', baseUrl: '' }] : API_OPTIONS).map((o) => (
-                <option key={o.id} value={o.id} disabled={!hosted && provider === 'zibb-teste' && o.id === 'PROD'}>
-                  {o.label} ({hosted ? 'proxy seguro' : o.baseUrl || 'proxy → http://127.0.0.1:8008'})
-                </option>
+            <select value={apiEnv} onChange={(e) => { setCompanyId(''); setApiEnv(e.target.value as 'DEV' | 'PROD') }}>
+              {API_OPTIONS.map((o) => (
+                <option key={o.id} value={o.id}>{o.label}</option>
               ))}
             </select>
           </div>
@@ -217,7 +214,7 @@ export default function Onboarding({ initial, onStart }: Props) {
         <div className="grid two">
           <div className="field">
             <label>Tipo de teste</label>
-            <select value={provider} onChange={(e) => { const next = e.target.value as 'simple' | 'zibb-teste'; setProvider(next); if (next === 'zibb-teste' && !hosted) setApiEnv('DEV') }}>
+            <select value={provider} onChange={(e) => setProvider(e.target.value as 'simple' | 'zibb-teste')}>
               <option value="simple">Simple</option>
               <option value="zibb-teste">Zibb (pedido real, sem disparo de mensagens)</option>
             </select>

@@ -1,14 +1,16 @@
 import type { AiFrameworkResponse, ChatSettings, DisparoAnswerItem } from '../types'
 
-function normalizeBaseUrl(baseUrl?: string): string {
-  const trimmed = (baseUrl || '').trim()
-  if (!trimmed) return ''
-  return trimmed.replace(/\/+$/, '')
+export const PROD_PROXY_BASE = '/prod-api'
+export const HOSTED_DEV_BASE = 'http://127.0.0.1:5173/chatweb-dev'
+
+export function getApiBaseUrl(baseUrl?: string): string {
+  const normalized = (baseUrl || '').trim().replace(/\/+$/, '')
+  if (import.meta.env.VITE_HOSTED === 'true') return normalized === HOSTED_DEV_BASE ? HOSTED_DEV_BASE : ''
+  return normalized === 'https://api.zibb.com.br' ? PROD_PROXY_BASE : normalized
 }
 
 export function buildMessagesUrl(settings: ChatSettings): string {
-  const base = import.meta.env.VITE_HOSTED === 'true' || settings.provider === 'zibb-teste' ? '' : normalizeBaseUrl(settings.apiBaseUrl)
-  // Quando base === '', usa proxy do Vite (mesma origin): /v1/...
+  const base = getApiBaseUrl(settings.apiBaseUrl)
   return `${base}/v1/messages/${settings.provider || 'simple'}/${encodeURIComponent(settings.companyId)}`
 }
 

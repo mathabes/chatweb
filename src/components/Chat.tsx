@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChatMessage, ChatSettings, DisparoAnswerItem } from '../types'
-import { sendMessage } from '../api/client'
+import { getApiBaseUrl, HOSTED_DEV_BASE, PROD_PROXY_BASE, sendMessage } from '../api/client'
 import JsonTree from './JsonTree'
 
 type Props = {
@@ -441,8 +441,8 @@ export default function Chat({ settings, onReset }: Props) {
   }, [messages.length, loading])
 
   const headerMeta = useMemo(() => {
-    const base = (settings.apiBaseUrl || '').trim()
-    const apiEnv = import.meta.env.VITE_HOSTED === 'true' ? 'PROD' : settings.provider === 'zibb-teste' ? 'LOCAL + ZIBB' : base && base.includes('api.zibb.com.br') ? 'PROD' : 'DEV'
+    const base = getApiBaseUrl(settings.apiBaseUrl)
+    const apiEnv = base === PROD_PROXY_BASE || (import.meta.env.VITE_HOSTED === 'true' && base !== HOSTED_DEV_BASE) ? 'PROD' : 'DEV'
     return {
       companyId: settings.companyId,
       customerPhone: settings.customerPhone,
@@ -659,7 +659,7 @@ export default function Chat({ settings, onReset }: Props) {
   }, [selected])
 
   function buildApiUrl(path: string): string {
-    const base = import.meta.env.VITE_HOSTED === 'true' ? '' : (settings.apiBaseUrl || '').trim().replace(/\/+$/, '')
+    const base = getApiBaseUrl(settings.apiBaseUrl)
     if (!base) return path.startsWith('/') ? path : `/${path}`
     return `${base}${path.startsWith('/') ? path : `/${path}`}`
   }
@@ -964,11 +964,7 @@ export default function Chat({ settings, onReset }: Props) {
     }
 
     // Reconnect only if thread changed
-    const curUrl = (() => {
-      const base = import.meta.env.VITE_HOSTED === 'true' ? '' : (settings.apiBaseUrl || '').trim().replace(/\/+$/, '')
-      const path = `/v1/stream?session_id=${encodeURIComponent(tid)}`
-      return base ? `${base}${path}` : path
-    })()
+    const curUrl = buildApiUrl(`/v1/stream?session_id=${encodeURIComponent(tid)}`)
 
     try {
       // Se já existe e está no mesmo thread, mantém

@@ -44,7 +44,9 @@ test('login protege arquivos e API; proxy permite somente rotas de teste', async
     assert.ok(cookie)
     assert.match(login.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/)
     const auth = { Cookie: cookie }
-    assert.equal((await fetch(base, { headers: auth })).status, 200)
+    const page = await fetch(base, { headers: auth })
+    assert.equal(page.status, 200)
+    assert.match(page.headers.get('content-security-policy'), /connect-src 'self' http:\/\/127\.0\.0\.1:5173/)
     assert.equal((await fetch(`${base}/v1/companies`, { headers: auth })).status, 200)
     const zibb = await fetch(`${base}/v1/messages/zibb-teste/00000000-0000-0000-0000-000000000000`,
       { method: 'POST', headers: { ...auth, Origin: base, Authorization: 'Bearer forged' }, body: '{"message":"private prompt"}' })
