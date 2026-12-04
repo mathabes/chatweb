@@ -4,7 +4,7 @@
 
 O ChatWeb hospedado roda na stack `chatweb` do ambiente `primary`, atrás do Traefik na rede `network_public`. A imagem está definida em `compose.yaml` e é construída no nó único do Swarm. O endereço é `https://chatweb.zibb.com.br`.
 
-O servidor Node exige login antes de servir o app e as rotas `/v1`. Ele encaminha ao `ai-framework` de produção (`https://api.zibb.com.br`) apenas as rotas usadas pelo ChatWeb. O modo `zibb-teste` é limitado à empresa configurada em `CHATWEB_TEST_COMPANY_ID`; seu token é lido de um Docker Secret e enviado ao backend somente pelo servidor. O navegador não recebe esse token, a chave da Zibb nem a URL configurada no servidor. O modo `simple` usa a mesma API de produção, sem token de teste.
+O servidor Node exige login antes de servir o app e as rotas `/v1`. Ele encaminha ao `ai-framework` de produção (`https://api.zibb.com.br`) apenas as rotas usadas pelo ChatWeb. O modo `zibb-teste` é limitado à empresa configurada em `CHATWEB_TEST_COMPANY_ID`. O servidor lê o token de um Docker Secret e o encaminha nas requisições de mensagem. O backend valida o token em `zibb-teste` e no comando `#delete-user` do modo `simple`. O navegador não recebe esse token, a chave da Zibb nem a URL configurada no servidor.
 
 No site publicado, **PROD** é o modo inicial. Para usar o `ai-framework` da sua máquina, inicie o backend na porta `8008` e rode `npm run dev` no ChatWeb atualizado, na porta `5173`. Depois escolha **DEV** no site publicado e permita o acesso a serviços locais se o Chrome ou Edge solicitar. O navegador usa `http://127.0.0.1:5173/chatweb-dev`; essa rota só atende à origem `https://chatweb.zibb.com.br` e o Vite encaminha as chamadas ao backend local, com a credencial local nas mensagens `zibb-teste`.
 

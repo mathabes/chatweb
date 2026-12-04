@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
 
             delete req.headers.cookie
             delete req.headers.authorization
-            if (message?.[1] === 'zibb-teste' && testToken) req.headers.authorization = `Bearer ${testToken}`
+            if (message && testToken) req.headers.authorization = `Bearer ${testToken}`
           },
         },
         '/prod-api/v1/': {
@@ -46,12 +46,12 @@ export default defineConfig(({ mode }) => {
 
             delete req.headers.cookie
             delete req.headers.authorization
-            if (message?.[1] === 'zibb-teste' && prodTestToken) {
+            if (message && prodTestToken) {
               req.headers.authorization = `Bearer ${prodTestToken}`
             }
           },
         },
-        '/v1/messages/zibb-teste/': {
+        '^/v1/messages/(simple|zibb-teste)/': {
           target: devTarget,
           changeOrigin: true,
           secure: false,

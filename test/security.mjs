@@ -53,6 +53,10 @@ test('login protege arquivos e API; proxy permite somente rotas de teste', async
     assert.equal(zibb.status, 200)
     assert.match(zibb.headers.get('x-chatweb-request-id'), /^[0-9a-f-]{36}$/)
     assert.equal((await zibb.json()).authorized, true)
+    const reset = await fetch(`${base}/v1/messages/simple/00000000-0000-0000-0000-000000000000`,
+      { method: 'POST', headers: { ...auth, Origin: base }, body: '{"message":"#delete-user"}' })
+    assert.equal(reset.status, 200)
+    assert.equal((await reset.json()).authorized, true)
     await new Promise(r => setTimeout(r, 30))
     assert.match(logs, /"name":"get_reminders","duration_ms":12,"failed":true/)
     assert.doesNotMatch(logs, /private prompt|private result|local-test-token|Bearer forged/)

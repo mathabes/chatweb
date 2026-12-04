@@ -151,7 +151,7 @@ async function proxy(req, res, url) {
   try {
     const upstream = await fetch(target, { method: req.method, body, redirect: 'manual',
       headers: { 'Content-Type': req.method === 'POST' ? 'application/json' : 'text/plain',
-        ...(zibbTest ? { Authorization: `Bearer ${testToken}` } : {}),
+        ...(req.method === 'POST' ? { Authorization: `Bearer ${testToken}` } : {}),
         'X-ChatWeb-Request-ID': requestId,
         Accept: url.pathname === '/v1/stream' ? 'text/event-stream' : 'application/json' },
       signal: AbortSignal.timeout(url.pathname === '/v1/stream' ? 300000 : 90000) })

@@ -1,6 +1,6 @@
 services:
   chatweb:
-    image: chatweb:2026-12-03-api-selector
+    image: chatweb:2026-12-04-delete-user
     environment:
       PORT: "3000"
       AI_FRAMEWORK_URL: https://api.zibb.com.br

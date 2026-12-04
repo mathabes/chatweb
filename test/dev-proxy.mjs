@@ -12,7 +12,10 @@ test('Zibb teste usa o ambiente selecionado e aplica a credencial só no proxy',
   const previous = [process.env.CHATWEB_TEST_TOKEN, process.env.CHATWEB_PROD_TEST_TOKEN]
   process.env.CHATWEB_TEST_TOKEN = 'dev-test-token'
   process.env.CHATWEB_PROD_TEST_TOKEN = 'prod-test-token'
+  const previousHosted = process.env.VITE_HOSTED
+  delete process.env.VITE_HOSTED
   t.after(() => {
+    if (previousHosted !== undefined) process.env.VITE_HOSTED = previousHosted
     for (const [index, name] of ['CHATWEB_TEST_TOKEN', 'CHATWEB_PROD_TEST_TOKEN'].entries()) {
       if (previous[index] === undefined) delete process.env[name]
       else process.env[name] = previous[index]
@@ -34,7 +37,8 @@ test('Zibb teste usa o ambiente selecionado e aplica a credencial só no proxy',
     options.target = path.startsWith('/prod-api') ? prodTarget : devTarget
   }
 
-  const vite = await createViteServer({ configFile: false, server: { proxy, cors: config.server.cors, middlewareMode: true, hmr: false } })
+  const vite = await createViteServer({ configFile: false, optimizeDeps: { noDiscovery: true },
+    server: { proxy, cors: config.server.cors, middlewareMode: true, hmr: false } })
   t.after(() => vite.close())
   const web = createServer(vite.middlewares)
   t.after(() => web.close())
@@ -46,6 +50,12 @@ test('Zibb teste usa o ambiente selecionado e aplica a credencial só no proxy',
     const url = buildMessagesUrl({ ...settings, apiBaseUrl: base })
     const response = await fetch(origin + url, { method: 'POST', headers: { Origin: origin } })
     assert.deepEqual(await response.json(), { environment, path: message, authorized: true })
+  }
+  const simple = buildMessagesUrl({ ...settings, provider: 'simple' })
+  for (const [base, environment] of [['', 'dev'], [PROD_PROXY_BASE, 'prod']]) {
+    const response = await fetch(origin + base + simple, { method: 'POST', headers: { Origin: origin },
+      body: '{"message":"#delete-user"}' })
+    assert.deepEqual(await response.json(), { environment, path: simple, authorized: true })
   }
 
   const stream = '/v1/stream?session_id=teste'
